@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Antigravity × AIGC 内容引擎 — 星星 · Google Antigravity 开发者大会</title>
+<style>
+  :root {
+    --bg-base: #04060c;
+    --text-primary: #f5f5f7;
+    --text-secondary: rgba(235, 238, 248, 0.78);
+    --text-muted: rgba(210, 216, 235, 0.52);
+    --accent-indigo: #8c9bff;
+    --accent-blue: #4da3ff;
+    --accent-amber: #ffb86c;
+    --hairline: rgba(255, 255, 255, 0.16);
+    --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #020308;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+    color: var(--text-primary);
+  }
+
+  #viewport {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #020308;
+    overflow: hidden;
+  }
+
+  #stage {
+    position: relative;
+    width: 1600px;
+    height: 900px;
+    flex-shrink: 0;
+    transform-origin: center center;
+    overflow: hidden;
+    background: var(--bg-base);
+    box-shadow: 0 40px 140px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Unified Dark Cinematic Slide Canvas */
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 1600px;
+    height: 900px;
+    padding: 46px 84px 54px;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-base);
+    background-image: url("assets/bg_ambient.jpg");
+    background-size: cover;
+    background-position: center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(1.012);
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0.45s;
+  }
+
+  .slide.active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: scale(1);
+    z-index: 2;
+  }
+
+  .slide::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 90% 80% at 50% 48%, rgba(4, 6, 14, 0.34) 0%, rgba(3, 5, 11, 0.64) 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .slide.cover-slide {
+    background-image: url("assets/hero_cover.jpg");
+  }
+  .slide.cover-slide::before {
+    background: linear-gradient(90deg, rgba(3, 5, 10, 0.74) 0%, rgba(3, 5, 10, 0.28) 52%, rgba(3, 5, 10, 0.08) 100%);
+  }
+
+  .slide.closing-slide {
+    background-image: url("assets/hero_closing.jpg");
+  }
+  .slide.closing-slide::before {
+    background: linear-gradient(180deg, rgba(3, 5, 12, 0.52) 0%, rgba(3, 5, 12, 0.22) 55%, rgba(3, 5, 12, 0.62) 100%);
+  }
+
+  .slide > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Top Editorial Metadata Bar — Clean & Readable */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 36px;
+    flex-shrink: 0;
+    margin-bottom: 24px;
+  }
+  .topbar .meta-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: rgba(255, 255, 255, 0.72);
+  }
+  .topbar .meta-right {
+    font-size: 20px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.88);
+    letter-spacing: 0.02em;
+  }
+
+  /* Editorial Typography — Big Screen First */
+  .title-center {
+    text-align: center;
+    margin-bottom: 30px;
+    flex-shrink: 0;
+  }
+  .title-center h2 {
+    font-size: 52px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.18;
+    color: #ffffff;
+  }
+  .title-center .sub {
+    margin-top: 12px;
+    font-size: 23px;
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  .title-left {
+    margin-bottom: 28px;
+    flex-shrink: 0;
+  }
+  .title-left h2 {
+    font-size: 50px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.16;
+    color: #ffffff;
+  }
+  .title-left .sub {
+    margin-top: 10px;
+    font-size: 22px;
+    color: var(--text-secondary);
+  }
+
+  .en-italic {
+    font-style: italic;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  /* Retro Pixel Selection Box */
+  .pixel-select {
+    position: relative;
+    border: 1.5px dashed rgba(255, 255, 255, 0.72);
+    padding: 28px 32px;
+    background: rgba(140, 155, 255, 0.08);
+  }
+  .pixel-select .h-tl,
+  .pixel-select .h-tr,
+  .pixel-select .h-bl,
+  .pixel-select .h-br {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #3d7eff;
+    border: 1.5px solid #ffffff;
+  }
+  .pixel-select .h-tl { top: -5px; left: -5px; }
+  .pixel-select .h-tr { top: -5px; right: -5px; }
+  .pixel-select .h-bl { bottom: -5px; left: -5px; }
+  .pixel-select .h-br { bottom: -5px; right: -5px; }
+
+  .pixel-cursor {
+    position: absolute;
+    right: -24px;
+    bottom: -28px;
+    width: 38px;
+    height: 38px;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.75));
+    pointer-events: none;
+  }
+
+  /* Minimal Pill Tag — Readable */
+  .px-tag {
+    display: inline-block;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 6px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .px-tag.accent {
+    border-color: var(--accent-indigo);
+    color: #ccd3ff;
+    background: rgba(140, 155, 255, 0.16);
+  }
+
+  /* Frameless Cinema Media Container */
+  .cinema-frame {
+    position: relative;
+    overflow: hidden;
+    background: #020308;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cinema-frame img,
+  .cinema-frame video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .cinema-frame.contain img,
+  .cinema-frame.contain video {
+    object-fit: contain;
+    background: #03040a;
+  }
+
+  .caption-below {
+    margin-top: 16px;
+    text-align: center;
+  }
+  .caption-below .cap-main {
+    font-size: 25px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: -0.01em;
+  }
+  .caption-below .cap-sub {
+    margin-top: 6px;
+    font-size: 19px;
+    color: var(--text-secondary);
+  }
+
+  .mute-btn {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    padding: 8px 15px;
+    background: rgba(4, 6, 12, 0.82);
+    backdrop-filter: blur(10px);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    z-index: 5;
+    transition: background 0.18s, border-color 0.18s;
+  }
+  .mute-btn:hover {
+    background: rgba(140, 155, 255, 0.88);
+    border-color: #ffffff;
+  }
+
+  /* Formula Layout */
+  .formula-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+  .formula-col {
+    flex: 1;
+    text-align: center;
+    padding: 22px 24px;
+  }
+  .formula-en {
+    font-size: 36px;
+    font-weight: 600;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+    margin-bottom: 10px;
+  }
+  .formula-zh {
+    font-size: 32px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 16px;
+  }
+  .formula-sub {
+    font-size: 20px;
+    color: var(--accent-indigo);
+    line-height: 1.5;
+  }
+  .formula-plus {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 44px;
+    flex-shrink: 0;
+    color: var(--accent-indigo);
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .formula-plus .vline {
+    width: 1px;
+    height: 48px;
+    background: rgba(140, 155, 255, 0.36);
+  }
+
+  /* Non-Template Editorial Timeline (Slide 06) */
+  .timeline-track {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 1.18fr;
+    gap: 28px;
+    align-items: center;
+    flex: 1;
+  }
+  .timeline-track::before {
+    content: "";
+    position: absolute;
+    top: 48px;
+    left: 20px;
+    right: 60px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.18) 0%, rgba(140,155,255,0.6) 75%, rgba(255,184,108,0.85) 100%);
+    z-index: 0;
+  }
+  .tl-item {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 12px;
+  }
+  .tl-badge {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--accent-indigo);
+    background: #070a14;
+    padding: 6px 14px 6px 0;
+    margin-bottom: 24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tl-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--accent-indigo);
+    box-shadow: 0 0 16px rgba(140, 155, 255, 0.85);
+  }
+  .tl-title {
+    font-size: 34px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.22;
+    margin-bottom: 14px;
+  }
+  .tl-desc {
+    font-size: 21px;
+    color: var(--text-secondary);
+    line-height: 1.55;
+  }
+
+  /* Bottom Page Indicator */
+  .page-dots {
+    position: absolute;
+    right: 36px;
+    bottom: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .page-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  /* Floating HUD */
+  #progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #8c9bff, #ffb86c);
+    z-index: 60;
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #hud {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: rgba(8, 10, 18, 0.78);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f5f5f7;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    opacity: 0.18;
+    transition: opacity 0.25s ease;
+  }
+  #hud:hover { opacity: 1; }
+  .hud-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.85);
+    padding: 5px 10px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .hud-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .hud-btn.active { background: var(--accent-indigo); color: #050712; font-weight: 700; }
+  .hud-sep { width: 1px; height: 14px; background: rgba(255, 255, 255, 0.18); }
+
+  /* Speaker Notes Drawer (Press N) */
+  #notes-panel {
+    position: fixed;
+    right: 24px;
+    bottom: 70px;
+    width: 560px;
+    max-width: calc(100vw - 48px);
+    max-height: 45vh;
+    z-index: 70;
+    background: rgba(8, 10, 18, 0.94);
+    backdrop-filter: blur(26px);
+    border: 1px dashed rgba(255, 255, 255, 0.35);
+    box-shadow: 0 28px 90px rgba(0, 0, 0, 0.75);
+    color: #f5f5f7;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  #notes-panel.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  .notes-header {
+    padding: 13px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--accent-indigo);
+  }
+  .notes-body {
+    padding: 18px 22px 22px;
+    overflow-y: auto;
+    font-size: 16px;
+    line-height: 1.74;
+    color: #e6e8f2;
+    user-select: text;
+  }
+  .notes-body p { margin-bottom: 10px; }
+  .notes-body p:last-child { margin-bottom: 0; }
+  .notes-tip {
+    margin-top: 12px;
+    padding: 9px 14px;
+    background: rgba(140, 155, 255, 0.14);
+    border-left: 2px solid var(--accent-indigo);
+    font-size: 14px;
+    color: #c5cdff;
+  }
+
+  /* Overview Modal (Press G) */
+  #overview-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(4, 6, 12, 0.95);
+    backdrop-filter: blur(20px);
+    padding: 40px 60px;
+    overflow-y: auto;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+  }
+  #overview-modal.open { opacity: 1; pointer-events: auto; }
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .thumb-card {
+    padding: 18px 20px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .thumb-card:hover { border-color: var(--accent-indigo); background: rgba(140, 155, 255, 0.1); }
+  .thumb-card.current { border: 1.5px dashed #ffffff; background: rgba(140, 155, 255, 0.14); }
+
+  .print-poster {
+    display: none;
+  }
+
+  /* Crisp 16:9 Full-Bleed PDF Export Styles */
+  @page {
+    size: 1600px 900px;
+    margin: 0;
+  }
+
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      width: 1600px !important;
+      height: auto !important;
+      overflow: visible !important;
+      background: #04060c !important;
+    }
+    #progress-bar, #hud, #notes-panel, #overview-modal, .mute-btn {
+      display: none !important;
+    }
+    #viewport {
+      display: block !important;
+      width: 1600px !important;
+      height: auto !important;
+      overflow: visible !important;
+    }
+    #stage {
+      width: 1600px !important;
+      height: auto !important;
+      transform: none !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+    }
+    .slide {
+      position: relative !important;
+      width: 1600px !important;
+      height: 900px !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      transition: none !important;
+      break-after: page !important;
+      page-break-after: always !important;
+      overflow: hidden !important;
+    }
+    .slide:last-child {
+      break-after: auto !important;
+      page-break-after: auto !important;
+    }
+    .cinema-frame video {
+      display: none !important;
+    }
+    .cinema-frame .print-poster {
+      display: block !important;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="progress-bar"></div>
+
+<div id="viewport">
+  <div id="stage">
+
+    <!-- ==================== SLIDE 01 · CINEMA COVER ==================== -->
+    <section class="slide cover-slide active" data-title="封面 · Antigravity × AIGC 内容引擎" data-time="0:45">
+      <div class="topbar" style="height: 44px;">
+        <div class="meta-left" style="gap: 14px;">
+          <img src="assets/antigravity_logo.png" alt="Antigravity Logo" style="height: 36px; width: auto; filter: drop-shadow(0 2px 14px rgba(77,163,255,0.4));" />
+          <span style="color:#ffffff; font-weight:700; font-size:22px; letter-spacing:0.03em;">Google Antigravity</span>
+        </div>
+      </div>
+
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; max-width: 960px; padding-bottom: 24px;">
+        <h1 style="font-size: 72px; font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; color: #ffffff; margin-bottom: 34px;">
+          <span class="en-italic" style="display:block; font-size: 78px; margin-bottom: 8px;">Antigravity × AIGC</span>
+          打造一人内容生产引擎
+        </h1>
+
+        <div style="font-size: 30px; color: rgba(255, 255, 255, 0.9); font-weight: 500; letter-spacing: 0.01em;">
+          星星 / AIGC 创作者，AI 影像艺术家
+        </div>
+        <div style="font-size: 23px; color: rgba(220, 226, 245, 0.72); margin-top: 14px; font-weight: 400;">
+          国际 AI 电影节获奖者 &nbsp;·&nbsp; <span style="color:#ffffff; font-weight:500;">X：@XinWEN2001</span>
+        </div>
+      </div>
+
+      <div class="page-dots">
+        <span style="background:var(--accent-amber);"></span>
+        <span style="background:var(--accent-blue);"></span>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>大家好，我是星星，一名 AIGC 创作者和 AI 影像艺术家，作品曾入围并在马贝拉、首尔、巴厘岛等多个国际 AI 电影节获奖。</p>
+        <p>今天非常荣幸来到杭州 Google Antigravity 开发者大会。很多人把 Antigravity 当作写代码的工具，但过去一个月，我把它彻底改造成了一台 <strong>AIGC 内容生产引擎</strong>——覆盖电商广告、爆款短视频、乃至电影级短片。</p>
+        <p>接下来 15 分钟，不讲虚概念，全用真实跑通的动态案例说话，带你拆解这套引擎怎么搭、怎么用。</p>
+        <div class="notes-tip">节奏提示：封面大气停顿 3 秒让全场感受画面，45 秒内切入第二页。</div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 02 · PROOF ON X ==================== -->
+    <section class="slide" data-title="实战背书 · 过去 3 周在 X 上跑通的 3 篇爆款" data-time="1:00">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">01 为什么今天讲这套引擎</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 24px;">
+        <h2>过去 3 周，在 X 上被验证的实战引擎</h2>
+        <div class="sub">累计 <strong style="color:#fff;">15 万+ 阅读</strong> · <strong style="color:#fff;">1,600+ 书签收藏</strong> — 收藏远大于点赞，因为人人都能复现</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; flex:1; min-height:0; align-items:center; padding: 0 20px;">
+        <div style="display:flex; flex-direction:column; align-items:center; height:100%; min-height:0; justify-content:center;">
+          <div style="height: 515px; max-height: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 26px 70px rgba(0,0,0,0.68); border: 1px solid rgba(255,255,255,0.16); background:#fff;">
+            <img src="assets/x_post_1_magi2.jpg" alt="X Post: Gemini 4 Neon + MAGI-2" style="height:100%; width:auto; max-width:100%; object-fit:contain; display:block;" />
+          </div>
+          <div style="margin-top:16px; font-size:22px; font-weight:700; color:#ffffff;">01 · 性价比量产引擎（MAGI-2）</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; align-items:center; height:100%; min-height:0; justify-content:center;">
+          <div style="height: 515px; max-height: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 26px 70px rgba(0,0,0,0.68); border: 1px solid rgba(255,255,255,0.16); background:#fff;">
+            <img src="assets/x_post_2_fashion.jpg" alt="X Post: Pantone 720 Fashion Remake" style="height:100%; width:auto; max-width:100%; object-fit:contain; display:block;" />
+          </div>
+          <div style="margin-top:16px; font-size:22px; font-weight:700; color:#ffffff;">02 · 色卡变装 1:1 视觉工程</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; align-items:center; height:100%; min-height:0; justify-content:center;">
+          <div style="height: 515px; max-height: 100%; border-radius: 16px; overflow: hidden; box-shadow: 0 26px 70px rgba(0,0,0,0.68); border: 1px solid rgba(255,255,255,0.16); background:#fff;">
+            <img src="assets/x_post_3_happywan.jpg" alt="X Post: Gemini 4 Neon + HappyWan" style="height:100%; width:auto; max-width:100%; object-fit:contain; display:block;" />
+          </div>
+          <div style="margin-top:16px; font-size:22px; font-weight:700; color:#ffffff;">03 · 3D 预演 + 电影级实拍（HappyWan）</div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>今天讲的一切，都不是为了大会临时拼凑的 Demo。这三篇是我过去三周在 X 上真实发布的开源实测：第一篇 Neon + MAGI-2 量产指南 9.6 万阅读、1,132 收藏；第二篇色卡变装 4.9 万阅读；第三篇《悲惨世界》3D 预演拍电影。</p>
+        <p>大家看数据有个很妙的现象：<strong>书签收藏数全都远高于点赞数</strong>。说明无论是电商商家、自媒体还是创作者，大家真正缺的，是一套能跑通、能抄作业的系统。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 · THE BOTTLENECK ==================== -->
+    <section class="slide" data-title="破题 · AI 视频的「不可能三角」" data-time="0:50">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">01 为什么今天讲这套引擎</div>
+      </div>
+
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+        <div style="font-size: 32px; color: rgba(255,255,255,0.82); margin-bottom: 16px;">过去一年，AI 视频创作一直卡在</div>
+        <div class="en-italic" style="font-size: 90px; line-height: 1.1; color: #ffffff; margin-bottom: 48px;">
+          太贵 · 太散 · 太土
+        </div>
+        <div style="display:flex; gap: 68px; align-items:center; margin-bottom: 58px;">
+          <div>
+            <div style="font-size: 26px; font-weight: 600; color:var(--accent-indigo);">顶配按次抽卡</div>
+            <div style="font-size: 22px; color:var(--text-secondary); margin-top:8px;">测款量产烧不起</div>
+          </div>
+          <div style="width:1px; height:48px; background:var(--hairline);"></div>
+          <div>
+            <div style="font-size: 26px; font-weight: 600; color:var(--accent-indigo);">手工作坊归零</div>
+            <div style="font-size: 22px; color:var(--text-secondary); margin-top:8px;">背 Prompt 没有复利</div>
+          </div>
+          <div style="width:1px; height:48px; background:var(--hairline);"></div>
+          <div>
+            <div style="font-size: 26px; font-weight: 600; color:var(--accent-indigo);">有模型不会导</div>
+            <div style="font-size: 22px; color:var(--text-secondary); margin-top:8px;">成片一股 PPT 味</div>
+          </div>
+        </div>
+        <div style="font-size: 28px; color: #ffffff; font-weight: 500;">
+          缺的从来不是更贵的模型，而是把品味焊成一台 <strong style="color:var(--accent-indigo);">内容引擎</strong>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>为什么模型越来越强，90% 的人做 AI 视频依然又累又土？就三个词：太贵、太散、太土。</p>
+        <p>最致命的是「太散」——每次开新聊天框像手工作坊抽盲盒，关掉网页经验归零。背几千条 Prompt 是没有复利的。</p>
+        <p>所以破局的唯一答案，是用 Antigravity 搭一台有复利的内容引擎。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 · ENGINE FORMULA ==================== -->
+    <section class="slide" data-title="架构公式 · Antigravity 不止是 IDE" data-time="1:00">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">02 引擎架构与大脑调度</div>
+      </div>
+
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+        <div style="font-size: 26px; color: var(--text-secondary); margin-bottom: 12px;">别只拿 Antigravity 写代码</div>
+        <div class="en-italic" style="font-size: 84px; color: #ffffff; margin-bottom: 54px;">Engine =</div>
+
+        <div class="formula-row">
+          <div class="formula-col">
+            <div class="formula-en">Brain</div>
+            <div class="formula-zh">总导演</div>
+            <div class="formula-sub">拆爆款 · 定审美 · 抽帧体检</div>
+          </div>
+
+          <div class="formula-plus"><span class="vline"></span>+<span class="vline"></span></div>
+
+          <div class="formula-col">
+            <div class="formula-en">MCP</div>
+            <div class="formula-zh">多模态剧组</div>
+            <div class="formula-sub">生图锁脸 · 视频 · 配乐</div>
+          </div>
+
+          <div class="formula-plus"><span class="vline"></span>+<span class="vline"></span></div>
+
+          <div class="formula-col">
+            <div class="formula-en">Code</div>
+            <div class="formula-zh">后期机房</div>
+            <div class="formula-sub">Remotion · FFmpeg · 3D 预演</div>
+          </div>
+
+          <div class="formula-plus"><span class="vline"></span>+<span class="vline"></span></div>
+
+          <div class="formula-col pixel-select" style="padding: 26px 22px;">
+            <span class="h-tl"></span><span class="h-tr"></span><span class="h-bl"></span><span class="h-br"></span>
+            <div class="formula-en">Skills</div>
+            <div class="formula-zh">肌肉记忆</div>
+            <div class="formula-sub" style="color:#d0d7ff;">把老师傅手艺封成 SKILL.md</div>
+            <svg class="pixel-cursor" viewBox="0 0 24 24" fill="none">
+              <path d="M4 2V20L9 15H16L4 2Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linejoin="miter"/>
+            </svg>
+          </div>
+        </div>
+
+        <div style="margin-top: 56px; font-size: 21px; color: var(--text-secondary);">
+          Antigravity 2.0 桌面端（拖图审片） + agy CLI（批量流水线）共用同一底座
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>先打破一个刻板印象：Antigravity 早就不是写代码的传统 IDE 了。桌面端直接拖参考视频、看抽帧图；CLI 适合批量跑流水线，两者底层完全互通。</p>
+        <p>整个内容引擎就是这个四项公式：<strong>大脑当总导演 + MCP 当手脚剧组 + 代码当精准后期机房 + 最核心被框起来的 Skills 当肌肉记忆。</strong></p>
+        <p>你不用会写代码，只要你有品味、能当好总制片，剩下全交给引擎。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 · BRAIN ALLOCATION ==================== -->
+    <section class="slide" data-title="干货 1 · Neon / Orchestrator / Carbon 三挡调度" data-time="1:00">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">02 引擎架构与大脑调度</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 44px;">
+        <h2>三挡大脑调度：省配额、提速度</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 36px; align-items: center; flex: 1; padding-bottom: 24px;">
+        <div class="pixel-select" style="padding: 40px 36px;">
+          <span class="h-tl"></span><span class="h-tr"></span><span class="h-bl"></span><span class="h-br"></span>
+          <div class="px-tag accent" style="margin-bottom: 22px;">85% 日常主力 · 省 25%</div>
+          <div class="en-italic" style="font-size: 48px; color: #fff; margin-bottom: 16px;">Gemini 4 Neon</div>
+          <div style="font-size: 25px; color: #ffffff; font-weight: 700; margin-bottom: 16px;">拉片 · 创意 · 分镜 · 审片</div>
+          <div style="font-size: 21px; color: var(--text-secondary); line-height: 1.65;">
+            独享 4 档思考深度（Low → xhigh）<br/>
+            响应更快，同等任务消耗更少 Token
+          </div>
+          <svg class="pixel-cursor" viewBox="0 0 24 24" fill="none">
+            <path d="M4 2V20L9 15H16L4 2Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linejoin="miter"/>
+          </svg>
+        </div>
+
+        <div style="padding: 36px 30px; border-left: 1px solid var(--hairline);">
+          <div class="px-tag" style="margin-bottom: 22px;">后期与批产外挂</div>
+          <div class="en-italic" style="font-size: 44px; color: #fff; margin-bottom: 16px;">Orchestrator</div>
+          <div style="font-size: 25px; color: #ffffff; font-weight: 700; margin-bottom: 16px;">动效 · FFmpeg · 批量改版</div>
+          <div style="font-size: 21px; color: var(--text-secondary); line-height: 1.65;">
+            大脑把关 + Hydrogen 光速写代码<br/>
+            报错自动回传自愈
+          </div>
+        </div>
+
+        <div style="padding: 36px 30px; border-left: 1px solid var(--hairline);">
+          <div class="px-tag" style="margin-bottom: 22px;">重型推理兜底</div>
+          <div class="en-italic" style="font-size: 44px; color: #fff; margin-bottom: 16px;">Gemini 4 Carbon</div>
+          <div style="font-size: 25px; color: #ffffff; font-weight: 700; margin-bottom: 16px;">啃硬 Bug · 沉淀复杂 Skill</div>
+          <div style="font-size: 21px; color: var(--text-secondary); line-height: 1.65;">
+            拒绝「航空母舰送外卖」<br/>
+            平时供着，遇到硬骨头一锤定音
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>很多开发者和创作者用 Antigravity 最常问：Neon、Orchestrator、Carbon 到底怎么切？</p>
+        <p>记死这张图：<strong>85% 场景直接用我画虚线框出来的 Gemini 4 Neon</strong>（比 Carbon 便宜 25%，有 4 档 Thinking 随便拧）；写 Remotion 动效、跑 FFmpeg、批量换 SKU 一定切 <strong>Orchestrator</strong>（大脑规划 + Hydrogen 光速执行，报错自动修）；只有啃不动底层算法或沉淀复杂 Skill 时，才请重型旗舰 <strong>Carbon</strong> 出山。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 · NON-TEMPLATE 5-STEP TIMELINE ==================== -->
+    <section class="slide" data-title="干货 2 · 5 步闭环内容引擎工作流" data-time="1:00">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">02 引擎架构与大脑调度</div>
+      </div>
+
+      <div class="title-left" style="margin-bottom: 16px;">
+        <h2>一条片子，怎么跑成「可复利」的流水线？</h2>
+      </div>
+
+      <div class="timeline-track">
+        <div class="tl-item">
+          <div class="tl-badge"><span class="tl-dot"></span>00</div>
+          <div class="tl-title">搭好基建</div>
+          <div class="tl-desc">挂好生图、视频、配乐 MCP，一次配齐用半年</div>
+        </div>
+
+        <div class="tl-item">
+          <div class="tl-badge"><span class="tl-dot"></span>01</div>
+          <div class="tl-title">当甩手甲方</div>
+          <div class="tl-desc">丢爆款参考片给 Neon，拆解骨架做创意转译</div>
+        </div>
+
+        <div class="tl-item">
+          <div class="tl-badge"><span class="tl-dot"></span>02</div>
+          <div class="tl-title">锁底图再动</div>
+          <div class="tl-desc">先锁主角与商品基准图，再跑纯动态与原生音</div>
+        </div>
+
+        <div class="tl-item">
+          <div class="tl-badge"><span class="tl-dot"></span>03</div>
+          <div class="tl-title">代码级包装</div>
+          <div class="tl-desc">Remotion 叠字效颗粒，FFmpeg 自动抽帧验货</div>
+        </div>
+
+        <div class="tl-item pixel-select" style="padding: 26px 24px 28px;">
+          <span class="h-tl"></span><span class="h-tr"></span><span class="h-bl"></span><span class="h-br"></span>
+          <div class="tl-badge" style="color:var(--accent-amber); background:transparent; padding:0; margin-bottom:18px;">
+            <span class="tl-dot" style="background:var(--accent-amber); box-shadow:0 0 18px rgba(255,184,108,0.9);"></span>04 · 复利
+          </div>
+          <div class="tl-title">封成 Skill</div>
+          <div class="tl-desc" style="color:#ffffff;">跑通即沉淀为通用 SKILL.md，下次一句话复用</div>
+          <svg class="pixel-cursor" viewBox="0 0 24 24" fill="none">
+            <path d="M4 2V20L9 15H16L4 2Z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linejoin="miter"/>
+          </svg>
+        </div>
+      </div>
+
+      <div style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--hairline); display:flex; justify-content:space-between; align-items:center; font-size: 24px; font-weight: 600; color: #ffffff;">
+        <div><span style="color:var(--accent-amber); margin-right:12px;">铁律 01</span>视频模型只管画面，文字和 Logo 100% 交给代码</div>
+        <div><span style="color:var(--accent-indigo); margin-right:12px;">铁律 02</span>出片必做抽帧视觉体检</div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>这就是我每天在跑的 5 步闭环：从 00 搭基建，到 01 当甩手甲方丢参考片，到 02 先锁基准图再出纯动态，到 03 切 Orchestrator 做代码级字效和 FFmpeg 自动抽帧体检。</p>
+        <p>最核心的是 <strong>04：跑通一条就封成 Skill</strong>。同时死守底部的两条铁律：文字排版 100% 交给 Remotion，绝不让视频模型硬画；成片一定要让 Agent 抽帧自己看图挑刺。</p>
+        <p>方法论讲完，接下来全部上真刀真枪的动态成片！</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 · CASE 1A POTATO ==================== -->
+    <section class="slide" data-title="实战 1A · ¥2 土豆拍出 Apple 发布会" data-time="1:00">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">03 商业与广告实战</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1.55fr 1fr; gap: 48px; flex:1; min-height:0; align-items:center;">
+        <div class="cinema-frame" style="height: 100%; max-height: 680px;">
+          <video src="assets/demo_potato.mp4" poster="assets/poster_potato.jpg" preload="metadata" autoplay loop muted playsinline></video>
+          <img class="print-poster" src="assets/poster_potato.jpg" alt="Apple 风格马铃薯宣传片" />
+          <button class="mute-btn" onclick="toggleMute(this)">原声 OFF</button>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap: 26px;">
+          <h2 style="font-size: 54px; font-weight: 700; line-height: 1.18; color:#fff;">
+            2 块钱土豆<br/>拍出 Apple 发布会
+          </h2>
+          <div style="font-size: 23px; color: var(--text-secondary); line-height: 1.6;">
+            一句大白话 → Neon 拆出 5 连镜<br/>
+            MAGI-2（1/10 成本）+ Remotion 极简落版
+          </div>
+          <div style="padding-top: 22px; border-top: 1px solid var(--hairline); font-size: 21px; color: var(--accent-indigo); line-height: 1.95; font-weight: 500;">
+            01 · 失重微尘悬浮<br/>
+            02 · 暗棚极克制扫光<br/>
+            03 · 微距露珠星芒<br/>
+            04 · 激光切出「黄金内核」<br/>
+            05 · 纯白画廊 · 至简，至味
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>第一个实战案例：我给 Gemini 4 Neon 提了个离谱需求——「参考苹果发布会的高级感，帮我拍一颗 2 块钱的马铃薯。」</p>
+        <p>它没有给我整成农家乐科普，直接按 iPhone Pro 的标准策划了这 5 段 1080p 的 MAGI-2 动态镜头。成本只有旗舰模型的 1/10，肉眼看暗棚光影和微距露珠几乎没差。</p>
+        <p>电商商家可以直接抄这个反差公式：<strong>高奢/科技大片结构 + 日常平价单品 = 完播率拉满。</strong></p>
+        <div class="notes-tip">互动：可点击视频右下角按钮放出 3 秒原生音效。</div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 · CASE 1B SKILL COMPOUNDING ==================== -->
+    <section class="slide" data-title="实战 1B · Skill 复利铁证：星巴克 → 10 分钟出可口可乐" data-time="1:15">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">03 商业与广告实战</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 24px;">
+        <h2>Skill 复利：第一条磨 1 小时，第二条只花 10 分钟</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 164px 1fr; gap: 16px; flex:1; min-height:0; align-items:center;">
+        <div style="display:flex; flex-direction:column; height:100%; min-height:0;">
+          <div class="cinema-frame" style="flex:1;">
+            <video src="assets/demo_starbucks.mp4" poster="assets/poster_starbucks.jpg" preload="metadata" autoplay loop muted playsinline></video>
+            <img class="print-poster" src="assets/poster_starbucks.jpg" alt="星巴克商业短片" />
+            <button class="mute-btn" onclick="toggleMute(this)">原声 OFF</button>
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">母版 · 星巴克 9.6s</div>
+            <div class="cap-sub">流体升格 + 极简字效 + 原生冰块碰撞音</div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap: 14px; padding-bottom: 66px;">
+          <div class="pixel-select" style="padding: 12px 16px; text-align:center;">
+            <span class="h-tl"></span><span class="h-tr"></span><span class="h-bl"></span><span class="h-br"></span>
+            <div style="font-family:var(--font-mono); font-size:18px; font-weight:700; color:#fff;">SKILL.md</div>
+          </div>
+          <div style="font-size: 38px; color: var(--accent-indigo);">→</div>
+          <div style="font-size: 20px; font-weight: 700; color:var(--accent-amber);">10 分钟</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; height:100%; min-height:0;">
+          <div class="cinema-frame" style="flex:1;">
+            <video src="assets/demo_cocacola.mp4" poster="assets/poster_cocacola.jpg" preload="metadata" autoplay loop muted playsinline></video>
+            <img class="print-poster" src="assets/poster_cocacola.jpg" alt="可口可乐 Skill 复用短片" />
+            <button class="mute-btn" onclick="toggleMute(this)">原声 OFF</button>
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">复用 · 可口可乐 9.6s</div>
+            <div class="cap-sub">一句话调用 Skill，单条成本不到一杯咖啡</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>这一页是整场演讲最能证明「引擎复利」的铁证！</p>
+        <p>左边这条 9.6 秒星巴克商业短片，我磨了大约 1 小时，把流体升格、极简描边字效、35mm 颗粒和三轨混音全调顺了，立刻让 Antigravity 封成通用 Skill。</p>
+        <p>第二天，我只说了一句「调用刚才的 Skill，换成可口可乐」，10 分钟右边这条成片直接落地！对电商 50 个 SKU 来说，这就是生产力核武器。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 · CASE 2 REMIX & KPOP ==================== -->
+    <section class="slide" data-title="实战 2 · 爆款创意转译 &amp; 4 人女团 MV" data-time="1:15">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">03 商业与广告实战</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 24px;">
+        <h2>偷爆款的「情绪骨架」，创意转译交给 Neon</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 36px; flex:1; min-height:0;">
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame" style="flex:1;">
+            <video src="assets/demo_tiger.mp4" poster="assets/poster_tiger.jpg" preload="metadata" autoplay loop muted playsinline></video>
+            <img class="print-poster" src="assets/poster_tiger.jpg" alt="老虎创意二创广告" />
+            <button class="mute-btn" onclick="toggleMute(this)">原声 OFF</button>
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">猩猩爆款 → 一句话改成「老虎」</div>
+            <div class="cap-sub">天降战斧牛排雨 · 大理石虎头思想者 · 文字前后景遮挡</div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame" style="flex:1;">
+            <video src="assets/demo_kpop.mp4" poster="assets/poster_kpop.jpg" preload="metadata" autoplay loop muted playsinline></video>
+            <img class="print-poster" src="assets/poster_kpop.jpg" alt="韩团女团 NOVA-X MV" />
+            <button class="mute-btn" onclick="toggleMute(this)">原声 OFF</button>
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">韩团女团《NOVA-X》29.5s 唱跳 MV</div>
+            <div class="cap-sub">4 张定妆照锁脸 · Python 扒低频鼓点误差 &lt;1 帧卡切</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>做自媒体和个人 IP，千万别做 1:1 复印机，那样既侵权又僵硬。看左边：Higgsfield 爆火的猩猩广告，我只跟 Neon 说「把猩猩换成老虎」，它自己把香蕉转译成战斧牛排雨、把罗丹雕像改成虎头思想者，还写了代码做文字前后景遮挡。</p>
+        <p>右边是地狱难度多角色唱跳：先锁 4 张女团定妆照喂给 MAGI-2，再用 Python 扒出音频低频鼓点时间戳做帧级卡点，刀群舞全程不崩脸。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 · CASE 3 PANTONE FASHION ==================== -->
+    <section class="slide" data-title="实战 3 · 色卡 720° 变装 1:1 视觉工程" data-time="1:05">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">04 确定性代码工程</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 24px;">
+        <h2>当抽卡做不到丝滑：生成式资产 × 确定性代码</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1.38fr 1fr; gap: 32px; flex:1; min-height:0;">
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame contain" style="flex:1;">
+            <img src="assets/fashion_compare.gif" alt="Original vs AI Remake" />
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">左：@陶阿狗君 原片 ｜ 右：Antigravity 1:1 复刻</div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; justify-content:space-between; min-height:0; gap: 22px;">
+          <div class="cinema-frame contain" style="flex:1;">
+            <img src="assets/fashion_green_spin.gif" alt="5 Characters 720 Green Screen Spin" />
+          </div>
+          <div style="padding: 4px 6px;">
+            <div style="font-size: 22px; color:#fff; line-height: 1.85; font-weight:600;">
+              <span style="color:var(--accent-indigo);">01</span> · 5 套时尚摆拍定妆<br/>
+              <span style="color:var(--accent-indigo);">02</span> · 纯绿幕原生 720° 环绕<br/>
+              <span style="color:var(--accent-indigo);">03</span> · Python 发丝精抠 + 角度对齐<br/>
+              <span style="color:var(--accent-indigo);">04</span> · Remotion 色卡三轨共振
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>前面是商业和二创，现在进硬核视觉工程：像 @陶阿狗君 这种封神的色卡旋转换装，靠纯 AI 抽卡永远做不出来，因为旋转速度和换装必须精确到 1 帧。</p>
+        <p>我们让视频模型只生成右上角 5 条纯绿幕 720° 旋转素材，剩下的发丝精抠、角度对齐和色卡动画，全部开 Orchestrator 用 Python 和 Remotion 写成确定性代码。这就是 AIGC 的真正形态：<strong>生成式资产 × 确定性代码。</strong></p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11 · 7 PITFALLS GALLERY ==================== -->
+    <section class="slide" data-title="干货 3 · 踩穿 7 个血坑的 200% 实录" data-time="1:15">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">04 确定性代码工程</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 22px;">
+        <h2>踩穿 7 个血坑，才换来的「丝滑感」</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0,1fr) minmax(0,1fr); gap: 22px 28px; flex:1; min-height:0;">
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame contain" style="flex:1;">
+            <img src="assets/pitfall_hair.jpg" alt="Hair and shoe sole 200% detail" />
+          </div>
+          <div style="margin-top:10px; font-size:21px; font-weight:600; color:#fff; text-align:center;">
+            <span style="color:var(--accent-indigo); margin-right:8px;">01</span>纯绿幕 200% 发丝精抠（禁写旋转托盘）
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame contain" style="flex:1;">
+            <img src="assets/pitfall_pose.jpg" alt="Pose and gaze" />
+          </div>
+          <div style="margin-top:10px; font-size:21px; font-weight:600; color:#fff; text-align:center;">
+            <span style="color:var(--accent-indigo); margin-right:8px;">02</span>告别军姿呆站与「斜眼追镜头」
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame contain" style="flex:1;">
+            <img src="assets/pitfall_back.jpg" alt="180 degree back swap" />
+          </div>
+          <div style="margin-top:10px; font-size:21px; font-weight:600; color:#fff; text-align:center;">
+            <span style="color:var(--accent-indigo); margin-right:8px;">03</span>藏在「180° 纯背面最高速」1 帧无痕瞬切
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame contain" style="flex:1; background:#ffffff;">
+            <img src="assets/pitfall_curve.png" alt="Fast slow fast speed curve" />
+          </div>
+          <div style="margin-top:10px; font-size:21px; font-weight:600; color:#fff; text-align:center;">
+            <span style="color:var(--accent-indigo); margin-right:8px;">04</span>快 · 缓漂 · 快 连续速度曲线
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>一图胜千言，这四张 200% 实录图就是专业作品和廉价 AI 感的分水岭：</p>
+        <p>01 换纯绿幕救回发丝与鞋底；02 提示词明确禁止「斜眼追镜头和眨眼」；03 必须转满 720°，把换装切点藏在 180° 纯背面最高速鞭甩的那一帧，肉眼零破绽；04 用代码写出快-缓漂-快的呼吸感曲线。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12 · CASE 4A CODE2VIDEO ==================== -->
+    <section class="slide" data-title="实战 4A · Code2Video：用代码先导 3D 电影预演" data-time="1:20">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">05 一人拍电影管线</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 22px;">
+        <h2>告别抽盲盒：用代码先拍一遍 3D 电影预演</h2>
+        <div class="sub">同一句《悲惨世界》提示词：大模型的护城河，是 <strong style="color:#fff;">3D 空间理解与文化审美</strong></div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 0.92fr 1.38fr; gap: 30px; flex:1; min-height:0;">
+        <div style="display:flex; flex-direction:column; gap: 18px; min-height:0;">
+          <div style="flex:1; display:flex; flex-direction:column; min-height:0;">
+            <div class="cinema-frame" style="flex:1;">
+              <img src="assets/previs_codex.jpg" alt="Codex 3D Previs" />
+            </div>
+            <div style="margin-top:10px; font-size:19px; color:var(--text-muted); text-align:center;">Codex (GPT-6 Astra) · 手工纸盒感</div>
+          </div>
+
+          <div style="flex:1; display:flex; flex-direction:column; min-height:0;">
+            <div class="cinema-frame" style="flex:1; border-color:var(--accent-indigo);">
+              <img src="assets/previs_neon.jpg" alt="Gemini 4 Neon 3D Previs" />
+            </div>
+            <div style="margin-top:10px; font-size:19px; font-weight:600; color:#fff; text-align:center;">Gemini 4 Neon · 1862 多雷铜版画 3D 舞台</div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame" style="flex:1;">
+            <img src="assets/previs_neon_3d.gif" alt="Gemini 4 Neon 18s 3D Previs GIF" />
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">18s 全自动 Three.js + Remotion 3D 预演</div>
+            <div class="cap-sub">改 Prompt 像蒙眼打靶 · 改 3D 预演代码只需 30 秒</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>最后进入电影级实战：普通人没装 Blender，怎么用好莱坞管线拍电影？答案是先不调用视频模型，让大模型纯写代码出一段 3D 多平面预演！</p>
+        <p>看左边同一句《悲惨世界》提示词的公开对比：上面 Codex 像纸盒作业，下面 Gemini 4 Neon 读懂了雨果的灵魂，自动画出 16 张 1862 年多雷铜版画、Python 泛洪精抠，再用 Three.js 搭起 3D 舞台和样条机位轨，渲染出右边这段 18 秒 4 场戏的丝滑预演！</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 13 · CASE 4B LES MISERABLES ==================== -->
+    <section class="slide" data-title="实战 4B · 《悲惨世界》三栏好莱坞盲测" data-time="1:20">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">05 一人拍电影管线</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 22px;">
+        <h2>HappyWan 硬刚 Seedance 2.5：18 秒四场连贯盲测</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1.38fr 1fr; gap: 30px; flex:1; min-height:0;">
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame contain" style="flex:1;">
+            <img src="assets/lesmis_3way.gif" alt="Seedance 2.5 vs HappyWan vs 3D Previs" />
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">上：Seedance 2.5 ｜ 中：HappyWan ｜ 下：3D 预演</div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap: 20px; min-height:0;">
+          <div class="cinema-frame contain" style="flex:1;">
+            <img src="assets/lesmis_board.jpg" alt="Characters turnaround sheets and 4 scene plates" />
+          </div>
+          <div style="padding: 4px 6px;">
+            <div style="font-size: 23px; color:#fff; font-weight:700; margin-bottom:10px;">白底三视图 + 4 大巴黎电影空镜</div>
+            <div style="font-size: 20px; color: var(--text-secondary); line-height: 1.7;">
+              · 跨 4 场戏 360° 锁死五官与服装<br/>
+              · 撞脸风控 → <strong style="color:var(--accent-amber);">Neon 自动换原创脸过审</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>把完全相同的 8 份素材——1 段 3D 预演 + 右边 3 张白底三视图 + 4 张巴黎空镜——同时喂给 Seedance 2.5 和 HappyWan。</p>
+        <p>讲个真实幕后：第一版冉阿让画得太像休·杰克曼触发了人脸风控，完全不需要我手动介入，Neon 自动识别报错、重新生了一张原创法国硬汉脸，一把过审！记得 Prompt 里必须加硬约束：彻底剥离线框纸片感，渲染为 35mm 实拍。</p>
+        <p>看左边最后一场街垒高潮：HappyWan 已经是目前体感最接近 Seedance 2.5 的黑马，价格却实惠得多。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 14 · EXTENDED EXPERIMENTS ==================== -->
+    <section class="slide" data-title="更多延展 · Salomon 高定广告 &amp; Δ 60fps 视觉核弹" data-time="0:55">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">05 一人拍电影管线</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 24px;">
+        <h2>同一套引擎，无缝切换高定广告与 60fps 快剪</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 36px; flex:1; min-height:0;">
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame" style="flex:1;">
+            <img src="assets/salomon_ad.gif" alt="Salomon Alpine Snowboard Ad" />
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">Salomon 阿尔卑斯单板 · 18s</div>
+            <div class="cap-sub">剪影框结构借壳 · 手绘水粉破框转 3D 粉雪实景</div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="cinema-frame" style="flex:1;">
+            <img src="assets/delta_matchcut.gif" alt="Delta 60fps Matchcut" />
+          </div>
+          <div class="caption-below">
+            <div class="cap-main">《Δ · Everything Changes》· 60fps</div>
+            <div class="cap-sub">129 BPM 自动踩点 · 30 帧中心零偏移校准</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>同一天用这套 Neon + HappyWan 引擎，顺手又跑出两个完全不同赛道的片子：左边是 Salomon 滑雪板的创意广告，手绘破框转 3D 实景；右边是自媒体最火的 60fps 视觉锚点快剪，Python 自动扒鼓点并校准 30 张静帧和 3 段动态的中心零偏移。全程零手动剪辑。</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 15 · BIG-SCREEN TAKEAWAY PLAYBOOK ==================== -->
+    <section class="slide" data-title="带走这张图 · 模型选型 &amp; 你的赛道第一步" data-time="1:15">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">06 选型与赛道落地</div>
+      </div>
+
+      <div class="title-center" style="margin-bottom: 34px;">
+        <h2>选型矩阵 &amp; 你的赛道第一步</h2>
+      </div>
+
+      <!-- Top: 3 Video Models — Large & Clear -->
+      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-bottom: 48px; align-items: stretch;">
+        <div style="padding: 28px 30px; border-left: 3px solid var(--accent-amber);">
+          <div class="en-italic" style="font-size: 40px; color:#fff; margin-bottom:10px;">MAGI-2</div>
+          <div style="font-size:22px; color:#ffffff; font-weight:600; margin-bottom:6px;">1/10 成本 · 量产之王</div>
+          <div style="font-size:20px; color:var(--text-secondary);">电商测款 · 投流赛马 · 日更矩阵</div>
+        </div>
+
+        <div class="pixel-select" style="padding: 28px 30px;">
+          <span class="h-tl"></span><span class="h-tr"></span><span class="h-bl"></span><span class="h-br"></span>
+          <div class="en-italic" style="font-size: 40px; color:#fff; margin-bottom:10px;">HappyWan</div>
+          <div style="font-size:22px; color:#ffffff; font-weight:600; margin-bottom:6px;">电影质感 · 性价比黑马</div>
+          <div style="font-size:20px; color:#d5dcff;">电影短片 · 精品短剧 · 高定广告</div>
+        </div>
+
+        <div style="padding: 28px 30px; border-left: 3px solid rgba(255,255,255,0.35);">
+          <div class="en-italic" style="font-size: 40px; color:#fff; margin-bottom:10px;">Seedance 2.5</div>
+          <div style="font-size:22px; color:#ffffff; font-weight:600; margin-bottom:6px;">行业天花板基准</div>
+          <div style="font-size:20px; color:var(--text-secondary);">仅 10% 核心高潮镜头按需顶配</div>
+        </div>
+      </div>
+
+      <!-- Bottom: 4 Audiences — Big & Scannable -->
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap: 30px; padding-top: 34px; border-top: 1px solid var(--hairline);">
+        <div>
+          <div style="font-size:22px; font-weight:700; color:var(--accent-indigo); margin-bottom:10px;">电商 / 独立站</div>
+          <div style="font-size:22px; color:#ffffff; font-weight:600; line-height:1.5;">1 图封 Skill<br/>50 个 SKU 批产</div>
+        </div>
+
+        <div>
+          <div style="font-size:22px; font-weight:700; color:var(--accent-indigo); margin-bottom:10px;">短视频 / 个人 IP</div>
+          <div style="font-size:22px; color:#ffffff; font-weight:600; line-height:1.5;">偷爆款骨架<br/>跨界脑洞转译</div>
+        </div>
+
+        <div>
+          <div style="font-size:22px; font-weight:700; color:var(--accent-indigo); margin-bottom:10px;">艺术家 / 影视</div>
+          <div style="font-size:22px; color:#ffffff; font-weight:600; line-height:1.5;">3D 预演 + 三视图<br/>一人拍电影</div>
+        </div>
+
+        <div>
+          <div style="font-size:22px; font-weight:700; color:var(--accent-indigo); margin-bottom:10px;">独立开发 / GTM</div>
+          <div style="font-size:22px; color:#ffffff; font-weight:600; line-height:1.5;">代码库直出<br/>官网 Demo 与宣发</div>
+        </div>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>这一页建议大家直接拿手机拍下来！上面是视频模型选型策略：不要一把梭哈最贵模型，跑量用 MAGI-2，电影用 HappyWan，只有 10% 核心高潮镜头才上 Seedance 2.5。</p>
+        <p>下面是 4 类人群的落地切入点——尤其提醒在座的独立开发者和 GTM 同学：把你的代码库直接丢进 Antigravity，一边写代码一边把发布日官网 Demo 短片和多语言宣发素材全包了，开发与增长同台闭环。</p>
+        <p>口述附赠两个压箱底心法：去 PPT 味只需记住「每幕 1 个焦点 + 标题 ≤6 字 + 统一 35mm 颗粒」；混音千万别静音，保留 30%–60% 原生环境拟音！</p>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 16 · CLOSING WITH CIRCULAR AVATAR ==================== -->
+    <section class="slide closing-slide" data-title="结语 · 搭一台你的内容引擎" data-time="0:45">
+      <div class="topbar">
+        <div class="meta-left">Antigravity × AIGC</div>
+        <div class="meta-right">谢谢聆听</div>
+      </div>
+
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding-bottom: 54px;">
+        <h2 style="font-size: 68px; font-weight: 700; line-height: 1.24; letter-spacing: -0.025em; color: #ffffff; margin-bottom: 56px;">
+          别再单次抽盲盒，<br/>
+          搭一台你的<span class="en-italic" style="color: #a9b6ff; margin-left: 10px;">内容引擎</span>。
+        </h2>
+
+        <!-- Large Centered Minimal Artist Card -->
+        <div style="display:flex; align-items:center; gap: 32px; padding: 22px 48px 22px 24px; border-radius: 999px; background: rgba(6, 9, 18, 0.76); backdrop-filter: blur(22px); border: 1.5px solid rgba(255, 255, 255, 0.24); box-shadow: 0 28px 80px rgba(0,0,0,0.62);">
+          <img src="assets/avatar_star.jpg" alt="星星AI 头像" style="width: 116px; height: 116px; border-radius: 50%; object-fit: cover; object-position: center 22%; border: 2.5px solid rgba(255,255,255,0.65); flex-shrink:0;" />
+          <div style="text-align:left;">
+            <div style="font-size: 36px; font-weight: 700; color: #ffffff; line-height: 1.25;">
+              星星AI <span style="font-weight:500; color:rgba(255,255,255,0.82); font-size:28px; margin-left:14px;">X：@XinWEN2001</span>
+            </div>
+            <a href="https://x.com/XinWEN2001" target="_blank" rel="noopener" style="display:inline-block; margin-top:8px; font-family:var(--font-mono); font-size: 26px; font-weight: 600; color: #a9b6ff; text-decoration: none; letter-spacing: 0.02em;">x.com/XinWEN2001</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-dots">
+        <span style="background:var(--accent-amber);"></span>
+        <span style="background:var(--accent-blue);"></span>
+      </div>
+
+      <div class="slide-notes" hidden>
+        <p>最后用一句话结束今天的分享：<strong>别再单次抽盲盒，去搭一台属于你自己的内容引擎。</strong></p>
+        <p>模型只会越来越便宜，真正拉不开差距的，是你通过 Antigravity 沉淀进本地文件夹里的一个个活生生的 Skill。今天分享的所有实测案例和工作流拆解，我都会持续更新在 X 上，欢迎大家来 x.com/XinWEN2001 一起交流，谢谢大家！</p>
+      </div>
+    </section>
+
+  </div><!-- /stage -->
+</div><!-- /viewport -->
+
+<!-- Speaker Notes Drawer (Press N) -->
+<aside id="notes-panel" aria-label="演讲者备注">
+  <div class="notes-header">
+    <span id="notes-slide-title">SPEAKER NOTES</span>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="notes-slide-time">01:00</span>
+      <button class="hud-btn" onclick="toggleNotes()" style="padding:2px 6px;">✕</button>
+    </div>
+  </div>
+  <div class="notes-body" id="notes-body"></div>
+</aside>
+
+<!-- Overview Modal (Press G) -->
+<div id="overview-modal">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <div style="font-size:24px; font-weight:700; color:#fff;">幻灯片总览 · 16 页（预计 16–18 分钟）</div>
+      <div style="font-size:14px; color:var(--text-muted); margin-top:4px;">点击任意页跳转 · 按 G 或 Esc 关闭</div>
+    </div>
+    <button class="hud-btn" onclick="toggleOverview()" style="border:1px solid rgba(255,255,255,0.24); padding:7px 16px;">关闭</button>
+  </div>
+  <div class="overview-grid" id="overview-grid"></div>
+</div>
+
+<!-- Minimal Floating HUD -->
+<div id="hud">
+  <button class="hud-btn" onclick="prevSlide()" title="上一页 (←)">←</button>
+  <span id="slide-counter" style="padding:0 6px; color:rgba(255,255,255,0.65);">01/16</span>
+  <button class="hud-btn" onclick="nextSlide()" title="下一页 (→ / Space)">→</button>
+  <span class="hud-sep"></span>
+  <button class="hud-btn" id="btn-notes" onclick="toggleNotes()" title="演讲者备注 (N)">备注 [N]</button>
+  <button class="hud-btn" id="btn-grid" onclick="toggleOverview()" title="总览 (G)">总览 [G]</button>
+  <button class="hud-btn" id="btn-fs" onclick="toggleFullscreen()" title="全屏 (F)">全屏 [F]</button>
+  <span class="hud-sep"></span>
+  <button class="hud-btn" id="btn-timer" onclick="toggleTimer()" title="计时器 (T / 双击归零)"><span id="timer-display">00:00</span></button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const stage = document.getElementById('stage');
+  const progressBar = document.getElementById('progress-bar');
+  const counterEl = document.getElementById('slide-counter');
+  const notesPanel = document.getElementById('notes-panel');
+  const notesBody = document.getElementById('notes-body');
+  const notesTitle = document.getElementById('notes-slide-title');
+  const notesTime = document.getElementById('notes-slide-time');
+  const overviewModal = document.getElementById('overview-modal');
+  const overviewGrid = document.getElementById('overview-grid');
+  const btnNotes = document.getElementById('btn-notes');
+  const btnGrid = document.getElementById('btn-grid');
+
+  let current = 0;
+  let notesOpen = false;
+  let overviewOpen = false;
+
+  function scaleStage() {
+    const scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    stage.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', scaleStage);
+  scaleStage();
+
+  function buildOverview() {
+    overviewGrid.innerHTML = '';
+    slides.forEach((s, idx) => {
+      const card = document.createElement('div');
+      card.className = 'thumb-card' + (idx === current ? ' current' : '');
+      card.innerHTML = `
+        <div style="font-family:var(--font-mono); font-size:13px; color:var(--accent-indigo);">${String(idx + 1).padStart(2, '0')} / 16</div>
+        <div style="font-size:17px; font-weight:600; color:#fff; line-height:1.35;">${s.dataset.title || ''}</div>
+        <div style="font-family:var(--font-mono); font-size:13px; color:var(--text-muted); margin-top:auto;">${s.dataset.time || '1:00'}</div>
+      `;
+      card.onclick = () => { goToSlide(idx); toggleOverview(false); };
+      overviewGrid.appendChild(card);
+    });
+  }
+
+  function updateVideos() {
+    slides.forEach((s, idx) => {
+      s.querySelectorAll('video').forEach(v => {
+        if (idx === current) {
+          v.play().catch(() => {});
+        } else {
+          v.pause();
+          v.muted = true;
+          const btn = v.parentElement.querySelector('.mute-btn');
+          if (btn) btn.textContent = '原声 OFF';
+        }
+      });
+    });
+  }
+
+  function goToSlide(index) {
+    if (index < 0) index = 0;
+    if (index >= slides.length) index = slides.length - 1;
+    slides[current].classList.remove('active');
+    current = index;
+    slides[current].classList.add('active');
+
+    const pad = String(current + 1).padStart(2, '0');
+    const total = String(slides.length).padStart(2, '0');
+    counterEl.textContent = `${pad}/${total}`;
+    progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+
+    const activeSlide = slides[current];
+    notesTitle.textContent = `P${pad} · ${activeSlide.dataset.title || ''}`;
+    notesTime.textContent = `建议 ${activeSlide.dataset.time || '1:00'}`;
+    const noteEl = activeSlide.querySelector('.slide-notes');
+    notesBody.innerHTML = noteEl ? noteEl.innerHTML : '<p>（本页暂无备注）</p>';
+
+    history.replaceState(null, '', `#${current + 1}`);
+    updateVideos();
+    if (overviewOpen) buildOverview();
+  }
+
+  function nextSlide() { goToSlide(current + 1); }
+  function prevSlide() { goToSlide(current - 1); }
+
+  function toggleNotes(force) {
+    notesOpen = typeof force === 'boolean' ? force : !notesOpen;
+    notesPanel.classList.toggle('open', notesOpen);
+    btnNotes.classList.toggle('active', notesOpen);
+  }
+
+  function toggleOverview(force) {
+    overviewOpen = typeof force === 'boolean' ? force : !overviewOpen;
+    if (overviewOpen) buildOverview();
+    overviewModal.classList.toggle('open', overviewOpen);
+    btnGrid.classList.toggle('active', overviewOpen);
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  window.toggleMute = function(btn) {
+    const vid = btn.parentElement.querySelector('video');
+    if (!vid) return;
+    vid.muted = !vid.muted;
+    if (!vid.muted) { vid.volume = 0.85; vid.play().catch(() => {}); }
+    btn.textContent = vid.muted ? '原声 OFF' : '原声 ON';
+  };
+
+  let timerRunning = false, elapsedSec = 0, timerInterval = null;
+  const timerDisplay = document.getElementById('timer-display');
+  const btnTimer = document.getElementById('btn-timer');
+  function formatTime(sec) {
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  }
+  function toggleTimer() {
+    timerRunning = !timerRunning;
+    btnTimer.classList.toggle('active', timerRunning);
+    if (timerRunning) {
+      timerInterval = setInterval(() => { elapsedSec++; timerDisplay.textContent = formatTime(elapsedSec); }, 1000);
+    } else {
+      clearInterval(timerInterval);
+    }
+  }
+  btnTimer.addEventListener('dblclick', () => {
+    clearInterval(timerInterval); timerRunning = false; elapsedSec = 0;
+    timerDisplay.textContent = '00:00'; btnTimer.classList.remove('active');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      if (!overviewOpen) { e.preventDefault(); nextSlide(); }
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      if (!overviewOpen) { e.preventDefault(); prevSlide(); }
+    } else if (e.key === 'n' || e.key === 'N') {
+      toggleNotes();
+    } else if (e.key === 'g' || e.key === 'G') {
+      toggleOverview();
+    } else if (e.key === 'f' || e.key === 'F') {
+      toggleFullscreen();
+    } else if (e.key === 't' || e.key === 'T') {
+      toggleTimer();
+    } else if (e.key === 'Home') {
+      goToSlide(0);
+    } else if (e.key === 'End') {
+      goToSlide(slides.length - 1);
+    } else if (e.key === 'Escape') {
+      if (overviewOpen) toggleOverview(false);
+      else if (notesOpen) toggleNotes(false);
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    if (!isNaN(h) && h - 1 !== current) goToSlide(h - 1);
+  });
+
+  const hashSlide = parseInt(location.hash.replace('#', ''), 10);
+  goToSlide(isNaN(hashSlide) ? 0 : hashSlide - 1);
+</script>
+</body>
+</html>
